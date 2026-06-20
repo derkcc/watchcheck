@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# venv / uv
+.venv/
+uv.lock
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# test
+.pytest_cache/
+.coverage
+
+# generated panel
+watchcheck-report.html
+watchcheck-report.en.html

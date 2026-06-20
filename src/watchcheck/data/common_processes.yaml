@@ -1,0 +1,173 @@
+# watchcheck — common process catalog (benign / everyday processes)
+# ============================================================================
+# This is the OTHER half of watchcheck, aimed at non-technical users: a plain-
+# language dictionary of the processes people actually see in Activity Monitor,
+# so a scan can tell them "this is Apple's window manager", "this is Chrome",
+# "this is your own VPN" — not just flag corporate monitoring.
+#
+# Scope note: macOS has thousands of processes; this covers the most COMMON
+# ~80. Anything not here is classified by heuristic (see matcher.classify) and
+# the host LLM can explain the long tail. The point is breadth + reassurance:
+# most of what you see is normal, and watchcheck says so plainly.
+#
+# Fields:
+#   name      display name
+#   vendor    maker
+#   type      apple-system | browser | cloud-sync | updater | communication |
+#             media | developer | productivity | security-personal |
+#             driver-peripheral | vpn-proxy | runtime | utility
+#   what      one-line plain-language explanation (Chinese)
+#   normal    true if it's expected/benign on a normal machine
+#   match     lower-case tokens (word-boundary matched against name + exec path)
+# ============================================================================
+
+meta:
+  version: "0.1.0"
+  note: "Common benign processes. Monitoring/EDR/DLP lives in signatures.yaml."
+
+processes:
+  # -------------------------------------------------------- Apple system core
+  - {name: kernel_task, vendor: Apple, type: apple-system, normal: true,
+     what: "macOS 内核本体，管理 CPU/内存/散热。CPU 高常是在帮你压温度，正常。", match: [kernel_task]}
+  - {name: launchd, vendor: Apple, type: apple-system, normal: true,
+     what: "系统第一个进程(PID 1)，负责启动和守护所有其它服务。", match: [launchd]}
+  - {name: WindowServer, vendor: Apple, type: apple-system, normal: true,
+     what: "图形/窗口合成核心，把所有窗口画到屏幕。接显示器/动画多时 CPU 偏高正常。", match: [windowserver]}
+  - {name: Spotlight 索引, vendor: Apple, type: apple-system, normal: true,
+     what: "mds/mdworker 是聚焦搜索在建索引。刚装完系统或拷大量文件时吃 CPU，会自己停。", match: [mds, mds_stores, mdworker, mdsync, "mdworker_shared", spotlightknowledged]}
+  - {name: cfprefsd, vendor: Apple, type: apple-system, normal: true,
+     what: "管理 App 偏好设置(plist)的读写。常驻、正常。", match: [cfprefsd]}
+  - {name: coreaudiod, vendor: Apple, type: apple-system, normal: true,
+     what: "系统音频服务，负责声音输入输出。", match: [coreaudiod]}
+  - {name: bluetoothd, vendor: Apple, type: apple-system, normal: true,
+     what: "蓝牙服务。", match: [bluetoothd]}
+  - {name: tccd, vendor: Apple, type: apple-system, normal: true,
+     what: "隐私权限(TCC)守护：管哪个 App 能访问相机/麦克风/磁盘等。它本身是保护你的。", match: [tccd]}
+  - {name: trustd / securityd, vendor: Apple, type: apple-system, normal: true,
+     what: "证书校验与钥匙串安全服务。", match: [trustd, securityd, secd]}
+  - {name: nsurlsessiond, vendor: Apple, type: apple-system, normal: true,
+     what: "系统后台网络传输（如 App Store、iCloud 下载）。有流量是正常的。", match: [nsurlsessiond]}
+  - {name: iCloud (bird/cloudd), vendor: Apple, type: apple-system, normal: true,
+     what: "iCloud 同步相关。联网外传是同步你自己的 iCloud 数据。", match: [bird, cloudd, "com.apple.icloud"]}
+  - {name: apsd, vendor: Apple, type: apple-system, normal: true,
+     what: "Apple 推送通知服务，保持长连接收消息。", match: [apsd]}
+  - {name: Finder / Dock / 访达, vendor: Apple, type: apple-system, normal: true,
+     what: "桌面、程序坞、文件管理器，macOS 界面本体。", match: [finder, dock, systemuiserver, controlcenter]}
+  - {name: loginwindow, vendor: Apple, type: apple-system, normal: true,
+     what: "登录与会话管理。", match: [loginwindow]}
+  - {name: softwareupdated, vendor: Apple, type: apple-system, normal: true,
+     what: "macOS 系统更新检查服务。", match: [softwareupdated, "com.apple.MobileSoftwareUpdate"]}
+  - {name: ReportCrash / spindump, vendor: Apple, type: apple-system, normal: true,
+     what: "崩溃/卡顿诊断采集（发给 Apple 的诊断，可关）。", match: [reportcrash, spindump]}
+  - {name: locationd, vendor: Apple, type: apple-system, normal: true,
+     what: "定位服务。哪些 App 用了定位可在系统设置查看。", match: [locationd]}
+
+  # -------------------------------------------------------- browsers
+  - {name: Google Chrome, vendor: Google, type: browser, normal: true,
+     what: "Chrome 浏览器。每个标签/插件是一个 Helper 进程，所以会看到很多个。", match: [google chrome, "chrome helper", "com.google.chrome"]}
+  - {name: Microsoft Edge, vendor: Microsoft, type: browser, normal: true,
+     what: "Edge 浏览器（Chromium 内核）。", match: [microsoft edge, msedge, "com.microsoft.edgemac"]}
+  - {name: Firefox, vendor: Mozilla, type: browser, normal: true,
+     what: "火狐浏览器。", match: [firefox, "org.mozilla"]}
+  - {name: Arc / Brave, vendor: 第三方, type: browser, normal: true,
+     what: "Chromium 系浏览器。", match: [arc, brave]}
+
+  # -------------------------------------------------------- cloud / sync
+  - {name: Dropbox, vendor: Dropbox, type: cloud-sync, normal: true,
+     what: "网盘同步。联网外传 = 同步你自己的文件。", match: [dropbox]}
+  - {name: OneDrive, vendor: Microsoft, type: cloud-sync, normal: true,
+     what: "微软网盘同步。", match: [onedrive]}
+  - {name: Google Drive, vendor: Google, type: cloud-sync, normal: true,
+     what: "谷歌网盘同步。", match: ["google drive", "backup and sync", googledrivefs]}
+  - {name: 坚果云 Nutstore, vendor: 坚果云, type: cloud-sync, normal: true,
+     what: "国产网盘同步。", match: [nutstore, 坚果云]}
+  - {name: 百度网盘, vendor: 百度, type: cloud-sync, normal: true,
+     what: "百度网盘客户端。", match: [baidunetdisk, 百度网盘]}
+
+  # -------------------------------------------------------- updaters
+  - {name: Google 更新 (Keystone), vendor: Google, type: updater, normal: true,
+     what: "Chrome 等 Google 软件的自动更新器。后台联网检查更新，正常。", match: [googlesoftwareupdate, keystone, ksfetch, "com.google.keystone"]}
+  - {name: Microsoft AutoUpdate, vendor: Microsoft, type: updater, normal: true,
+     what: "Office 等微软软件的更新器。", match: ["microsoft autoupdate", "com.microsoft.autoupdate", msupdate]}
+  - {name: Adobe 更新/同步, vendor: Adobe, type: updater, normal: true,
+     what: "Adobe Creative Cloud 更新与同步服务。", match: [adobeupdate, "creative cloud", "core sync", agsservice, "com.adobe"]}
+
+  # -------------------------------------------------------- communication
+  - {name: 微信 WeChat, vendor: 腾讯, type: communication, normal: true,
+     what: "微信。WeChatAppEx 是小程序/内置浏览器进程。", match: [wechat, wechatappex]}
+  - {name: QQ, vendor: 腾讯, type: communication, normal: true,
+     what: "QQ 聊天。", match: [tencent qq, qq.app]}
+  - {name: 企业微信 WeCom, vendor: 腾讯, type: communication, normal: true,
+     what: "企业微信。注意：作为办公软件可能含一定管理/审计能力，看公司配置。", match: [wework, wecom, 企业微信]}
+  - {name: 钉钉 DingTalk, vendor: 阿里, type: communication, normal: true,
+     what: "钉钉办公。含考勤/审批等，企业版可能有管理能力。", match: [dingtalk, dingtalklite, 钉钉]}
+  - {name: 飞书 Lark, vendor: 字节跳动, type: communication, normal: true,
+     what: "飞书办公套件。", match: [feishu, lark, 飞书]}
+  - {name: Slack, vendor: Slack, type: communication, normal: true,
+     what: "团队协作聊天。", match: [slack]}
+  - {name: Zoom, vendor: Zoom, type: communication, normal: true,
+     what: "视频会议。", match: [zoom.us, "zoom", caphost]}
+  - {name: Microsoft Teams, vendor: Microsoft, type: communication, normal: true,
+     what: "微软团队协作/会议。", match: [microsoft teams, "com.microsoft.teams"]}
+  - {name: Discord / Telegram, vendor: 第三方, type: communication, normal: true,
+     what: "即时通讯。", match: [discord, telegram]}
+
+  # -------------------------------------------------------- media
+  - {name: Spotify, vendor: Spotify, type: media, normal: true,
+     what: "音乐流媒体。", match: [spotify]}
+  - {name: 网易云音乐, vendor: 网易, type: media, normal: true,
+     what: "网易云音乐。", match: [neteasemusic, 网易云音乐]}
+  - {name: QQ音乐, vendor: 腾讯, type: media, normal: true,
+     what: "QQ 音乐。", match: [qqmusic]}
+  - {name: IINA / VLC, vendor: 开源, type: media, normal: true,
+     what: "本地视频播放器。", match: [iina, vlc]}
+
+  # -------------------------------------------------------- developer
+  - {name: Docker, vendor: Docker, type: developer, normal: true,
+     what: "容器运行环境。com.docker.* 是其后台服务。", match: [docker, "com.docker"]}
+  - {name: VS Code, vendor: Microsoft, type: developer, normal: true,
+     what: "代码编辑器。Code Helper 是其扩展/渲染进程。", match: ["visual studio code", "code helper", "com.microsoft.vscode"]}
+  - {name: iTerm2 / 终端, vendor: 开源/Apple, type: developer, normal: true,
+     what: "终端模拟器。", match: [iterm, iterm2]}
+  - {name: Node / Python / Go, vendor: 开源, type: developer, normal: true,
+     what: "编程语言运行时，通常是你或某个工具在跑脚本/服务。", match: [node, "python3", "/python", goland, dlv]}
+  - {name: JetBrains IDE, vendor: JetBrains, type: developer, normal: true,
+     what: "IntelliJ/PyCharm 等 IDE。", match: [jetbrains, intellij, pycharm, goland]}
+
+  # -------------------------------------------------------- productivity
+  - {name: Microsoft Office, vendor: Microsoft, type: productivity, normal: true,
+     what: "Word/Excel/PowerPoint/Outlook。", match: [microsoft word, microsoft excel, microsoft outlook, microsoft powerpoint]}
+  - {name: WPS Office, vendor: 金山, type: productivity, normal: true,
+     what: "金山 WPS 办公套件。", match: [wpsoffice, "com.kingsoft", wps]}
+  - {name: Notion / Obsidian / Typora, vendor: 第三方, type: productivity, normal: true,
+     what: "笔记/文档工具。", match: [notion, obsidian, typora]}
+
+  # -------------------------------------------------------- personal security / cleaning
+  - {name: 腾讯柠檬清理, vendor: 腾讯, type: security-personal, normal: true,
+     what: "个人版 Mac 清理/杀毒工具（你自己装的，非公司监控）。", match: [tencent lemon, "腾讯柠檬", lemon]}
+  - {name: CleanMyMac, vendor: MacPaw, type: security-personal, normal: true,
+     what: "个人清理工具。", match: [cleanmymac, "com.macpaw"]}
+  - {name: Malwarebytes / Avast, vendor: 第三方, type: security-personal, normal: true,
+     what: "个人杀毒（非企业部署）。", match: [malwarebytes, avast]}
+
+  # -------------------------------------------------------- VPN / proxy (personal)
+  - {name: Clash / Mihomo, vendor: 开源, type: vpn-proxy, normal: true,
+     what: "你自己装的科学上网代理（ClashX/Clash Verge/mihomo 内核）。本地端口转发，外传到你自己的代理服务器属正常。", match: [clash, "verge-mih", mihomo, clashx, "clash-verge"]}
+  - {name: Surge / Shadowrocket / V2Ray, vendor: 第三方, type: vpn-proxy, normal: true,
+     what: "代理/VPN 工具（个人）。", match: [surge, shadowrocket, v2ray, xray, sing-box]}
+
+  # -------------------------------------------------------- drivers / peripherals
+  - {name: Logitech 罗技, vendor: Logitech, type: driver-peripheral, normal: true,
+     what: "罗技鼠标键盘驱动/管理软件。", match: [logioptions, logimgrdaemon, "logitech", logi_]}
+  - {name: Karabiner, vendor: 开源, type: driver-peripheral, normal: true,
+     what: "键盘改键工具（你自己装的）。", match: [karabiner]}
+  - {name: Paragon/Tuxera NTFS, vendor: 第三方, type: driver-peripheral, normal: true,
+     what: "让 Mac 能写 NTFS 移动硬盘的驱动。", match: ["paragon", ntfs, tuxera]}
+
+  # -------------------------------------------------------- runtime helpers
+  - {name: CrashpadHandler, vendor: 多家, type: runtime, normal: true,
+     what: "很多 App(Chrome/Electron 等)的崩溃上报子进程，正常。", match: [crashpadhandler]}
+  - {name: Electron Helper, vendor: 多家, type: runtime, normal: true,
+     what: "Electron 类应用(Slack/VSCode/Notion 等)的渲染/GPU 子进程。", match: ["helper (renderer)", "helper (gpu)", "electron"]}
+  - {name: Rosetta, vendor: Apple, type: runtime, normal: true,
+     what: "在 Apple 芯片上翻译运行 Intel 程序的兼容层。", match: [oahd, rosetta]}

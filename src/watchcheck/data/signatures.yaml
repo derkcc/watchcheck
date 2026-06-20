@@ -1,0 +1,457 @@
+# watchcheck signature database
+# ============================================================================
+# This file is the heart of the project. It maps low-level artifacts
+# (process names, launchd labels, bundle ids, kext ids, certificate CNs, paths)
+# to a human-readable identity: who makes it, what category it is, what it is
+# *capable* of, and how much it touches your privacy.
+#
+# HONESTY RULES (please keep these when contributing):
+#   1. `capabilities` describe what this CLASS of software *can* do per the
+#      vendor's own docs. It is NOT a claim that it is doing it to you right now.
+#   2. `confidence` is how sure we are the signature correctly identifies the
+#      vendor — not how sure we are you're being watched.
+#   3. Never claim we can read the *content* being exfiltrated. We identify
+#      software and its capabilities; we do not surveil the surveillance.
+#   4. Mark `verified: true` only for signatures confirmed on a real machine.
+#
+# Fields:
+#   id            unique slug
+#   vendor        company (real name; nominative/descriptive use is fine)
+#   product       product / suite name
+#   category      EDR | DLP | MDM | NetworkAudit | PrintAudit | VPN | DeviceMgmt
+#   origin        CN | INTL
+#   privacy_impact  low | medium | high | critical
+#   capabilities  list, plain language
+#   can_disable   guidance string
+#   confidence    low | medium | high
+#   verified      true|false  (confirmed on a real machine)
+#   platforms     [macOS, Windows, ...]
+#   match         tokens by artifact type (case-insensitive substring)
+#   notes         honest caveats
+#   references    optional URLs
+# ============================================================================
+
+meta:
+  version: "0.1.0"
+  updated: "2026-06-20"
+  note: "Seed set. Chinese enterprise coverage is the priority and the gap; contributions welcome."
+  # Vendors known to ship a macOS client but whose exact mac process/bundle ids
+  # we could not verify yet (Windows-only artifacts found). PRs with real-machine
+  # samples wanted: 安企神 Anqishen, 华途 Huatusoft, 天锐绿盾 Tianrui/akdata,
+  # 明朝万达 Wondersoft/Chinasec, 网神 Legendsec. Add them only with real tokens.
+  mac_unverified_wishlist:
+    - 安企神 Anqishen
+    - 华途 Huatusoft
+    - 天锐绿盾 Tianrui (akdata)
+    - 明朝万达 Wondersoft Chinasec
+    - 网神 Legendsec
+
+signatures:
+  # ---------------------------------------------------------------- CN: EDR/DLP
+  - id: sangfor-edr-dlp
+    vendor: "深信服 Sangfor"
+    product: "EasyConnect / aTrust / 终端检测响应 EDR / 上网行为管理 AC"
+    category: DLP
+    origin: CN
+    privacy_impact: high
+    confidence: high
+    verified: false
+    platforms: [Windows, macOS]
+    capabilities:
+      - 上网行为审计（访问的域名、上传下载流量）
+      - 数据防泄密 (DLP)：邮件 / IM / 外设管控
+      - 零信任客户端 (aTrust/SDP) / VPN (EasyConnect) 接管全部流量
+      - 通过企业根证书可对 HTTPS 做中间人解密（若走其代理）
+      - 终端合规检测、外联管控
+    can_disable: "EasyConnect/aTrust 多为连接内网所需；卸载会断开内网访问，且核心服务有自恢复机制（删了会被重建）。"
+    match:
+      # macOS 实证标签（来自多篇公开卸载教程）：com.sangfor.aTrustDaemon /
+      # aTrustTunnel / aTrustTunnelWatchDog / aTrustUninstallMonitor /
+      # auem.sfservice / eaio.service；LaunchAgent com.sangfor.aTrustCore
+      process: [easyconnect, atrust, sangfor, sfdesktop, sdesktop]
+      launchd: [com.sangfor, "com.sangfor.atrust", "com.sangfor.auem", sangfor]
+      cert_cn: ["Sangfor", "深信服"]
+      # 安装目录 /Library/sangfor/SDP/aTrust.app，提权 helper /Library/PrivilegedHelperTools/com.sangfor.*
+      path: ["library/sangfor", "sangfor/sdp", sangfor]
+    notes: >-
+      深信服「行为感知系统 BA」曾因离职倾向分析引发争议。能力以厂商公开资料为准；
+      是否启用某项功能由部署方决定。
+
+  - id: esafenet-cdg
+    vendor: "亿赛通 ESafeNet"
+    product: "CDG 文档加密 / DLP"
+    category: DLP
+    origin: CN
+    privacy_impact: high
+    confidence: medium
+    verified: false
+    platforms: [Windows, macOS]
+    capabilities:
+      - 透明文档加密（落地文件自动加密）
+      - 外发 / 外设 / 打印管控与审计
+    can_disable: "企业强制安装，自行卸载通常被禁止。"
+    match:
+      process: [esafenet, cdgserver, dsacenter, cdguard]
+      launchd: [esafenet, cdg]
+      path: [esafenet]
+    notes: "Windows 为主，macOS 客户端覆盖有限。欢迎补充 mac 端真实签名。"
+
+  - id: ipguard-tec
+    vendor: "溢信 IP-Guard"
+    product: "IP-Guard 内网安全管理"
+    category: DLP
+    origin: CN
+    privacy_impact: high
+    confidence: low
+    verified: false
+    platforms: [Windows, macOS]
+    capabilities:
+      - 屏幕录制 / 截屏审计
+      - 文件操作、即时通讯、网页浏览审计
+      - 外设与打印管控
+    can_disable: "企业部署，通常禁止卸载。"
+    match:
+      process: [ipguard, tecclient, tecservice]
+      launchd: [ipguard]
+      path: [ipguard]
+    notes: "macOS 签名待社区确认。"
+
+  - id: leagsoft-uniaccess
+    vendor: "联软科技 Leagsoft"
+    product: "UniAccess / 上网助手 (安全助手) 终端安全准入与审计"
+    category: DLP
+    origin: CN
+    privacy_impact: high
+    confidence: high
+    verified: false
+    platforms: [macOS, Windows]
+    capabilities:
+      - 终端准入控制（不合规则禁止入网）
+      - 屏幕监控 / 采集（进程含 dvc-screen-exe）
+      - 敏感数据管控（进程含 dvc-unisensitive-exe）
+      - 远程控制（进程含 dvc-remote-exe）、资产与合规审计
+    can_disable: "文件以 chflags schg 锁定 + 隐藏，sudo rm 都删不掉；卸载需 /opt/LVUAAgentInstBaseRoot 下自带卸载器，且会断公司网络。"
+    match:
+      # macOS 实证：进程 dvc-core-exe / dvc-screen-exe / dvc-unisensitive-exe /
+      # dvc-remote-exe；安装目录 /opt/LVUAAgentInstBaseRoot、/opt/lvagentcmd
+      process: [dvc-core, dvc-screen, dvc-unisensitive, dvc-remote, uniaccess, ulas]
+      launchd: [leagsoft, uniaccess, "com.leagsoft"]
+      path: [leagsoft, lvuaagent, lvagentcmd, "LVUAAgentInstBaseRoot"]
+    notes: >-
+      mac 端进程名为 dvc-* 系列（来自公开卸载记录）。dvc-screen 暗示具备屏幕采集能力，
+      但本工具无法证明此刻是否在录屏。
+
+  - id: skyguard-dlp
+    vendor: "天空卫士 SkyGuard"
+    product: "统一内容安全 / DLP"
+    category: DLP
+    origin: CN
+    privacy_impact: high
+    confidence: low
+    verified: false
+    platforms: [Windows, macOS]
+    capabilities:
+      - 内容识别与数据防泄密
+      - 邮件 / 网页 / IM 审计
+    can_disable: "企业部署，通常禁止卸载。"
+    match:
+      process: [skyguard, swg]
+      launchd: [skyguard]
+      path: [skyguard]
+    notes: "签名待社区确认。"
+
+  - id: qianxin-tianqing
+    vendor: "奇安信 QiAnXin"
+    product: "天擎 终端安全管理系统"
+    category: EDR
+    origin: CN
+    privacy_impact: high
+    confidence: medium
+    verified: false
+    platforms: [macOS, Windows]
+    capabilities:
+      - 终端威胁检测与响应
+      - 行为审计、外设管控、合规检查
+      - 内核级驱动 (kext)
+    can_disable: "企业强制，通常禁止卸载（含 kext + launchd 守护进程）。"
+    match:
+      # macOS 实证：进程 QianxinService；launchd com.qianxin.service；
+      # kext com.qianxin.driver (/System/Library/Extensions/QianxinDriver.kext)
+      process: [qianxinservice, tqclient, qaxsafe, qianxin, tianqing]
+      launchd: ["com.qianxin", qianxin, qaxsafe]
+      kext: ["com.qianxin", qianxindriver]
+      path: [qianxin, qaxbrowser]
+    notes: "mac 端 com.qianxin.* 标签来自公开卸载资料；具体模块名各版本可能不同。"
+
+  - id: qihoo360-ent
+    vendor: "360 企业安全"
+    product: "360 终端安全管理系统 / 天眼"
+    category: EDR
+    origin: CN
+    privacy_impact: medium
+    confidence: low
+    verified: false
+    platforms: [Windows, macOS]
+    capabilities:
+      - 终端检测与响应、补丁管理
+      - 行为与流量审计
+    can_disable: "企业部署，通常禁止卸载。"
+    match:
+      process: [360entclient, qhactivedefense, 360tray, 360sd, 360safe]
+      launchd: [com.qihoo, 360safe]
+      path: [qihoo, 360safe]
+    notes: "有官方 macOS 客户端（saas.360.cn 提供 Mac 部署），但 mac 端精确进程名待确认。"
+
+  - id: vrv-beixinyuan
+    vendor: "北信源 VRV"
+    product: "内网安全管理 / 终端安全 (EDP)"
+    category: DeviceMgmt
+    origin: CN
+    privacy_impact: medium
+    confidence: low
+    verified: false
+    platforms: [Windows, macOS]
+    capabilities:
+      - 终端资产与合规管理、外设管控
+      - 驱动级防护、行为审计
+    can_disable: "政企广泛使用，驱动级驻留，常规卸载无效。"
+    match:
+      # Windows 实证：vrvedp.exe / vrvguard.exe / VRVEdpService / vrvedp.sys。
+      # macOS 标签 com.vrv.* 为推断，待社区在真机确认。
+      launchd: ["com.vrv"]
+      path: ["vrv/", beixinyuan]
+    notes: "目前 Windows 签名确凿，macOS 端进程名待确认 —— 欢迎贡献真机样本。"
+
+  # ---------------------------------------------------------------- INTL: network / DNS
+  - id: cisco-umbrella
+    vendor: "Cisco"
+    product: "Umbrella (DNS-layer security)"
+    category: NetworkAudit
+    origin: INTL
+    privacy_impact: medium
+    confidence: high
+    verified: true
+    platforms: [macOS, Windows]
+    capabilities:
+      - 在 DNS 层记录 / 过滤你访问的域名
+      - 不解密内容；可见「你解析了哪个域名」
+    can_disable: "通常由 MDM 强制；自行关闭会被重新下发。"
+    match:
+      process: [acumbrellaagent, umbrella]
+      launchd: [com.cisco.anyconnect.umbrella, umbrella]
+      path: [umbrella, cisco]
+    notes: "在企业纳管的 macOS 上确认。看到的是域名级元数据，不是网页内容。"
+
+  - id: cisco-nvm
+    vendor: "Cisco"
+    product: "Network Visibility Module (NVM) / Secure Client"
+    category: NetworkAudit
+    origin: INTL
+    privacy_impact: medium
+    confidence: high
+    verified: true
+    platforms: [macOS, Windows]
+    capabilities:
+      - 采集网络流量元数据（连接、目标、进程归属）
+      - 通过 Socket Filter 系统扩展工作
+    can_disable: "MDM 强制；自行关闭会被重新下发。"
+    match:
+      process: [acnvmagent, nvmagent, vpnagent]
+      extension: [com.cisco, nvm, acsock]
+      launchd: [com.cisco.anyconnect, com.cisco.secureclient]
+      path: [cisco]
+    notes: "在企业纳管的 macOS 上确认。元数据级别，非内容级别。"
+
+  - id: ysoft-safeq
+    vendor: "Y Soft"
+    product: "SafeQ (print management / auditing)"
+    category: PrintAudit
+    origin: INTL
+    privacy_impact: low
+    confidence: high
+    verified: true
+    platforms: [macOS, Windows]
+    capabilities:
+      - 打印任务审计与配额（谁打印了什么、多少页）
+    can_disable: "影响公司打印功能。"
+    match:
+      process: [safeq, ysoft]
+      launchd: [ysoft, safeq]
+      path: [ysoft, safeq]
+    notes: "在企业纳管的 macOS 上确认。"
+
+  # ---------------------------------------------------------------- INTL: EDR
+  - id: crowdstrike-falcon
+    vendor: "CrowdStrike"
+    product: "Falcon EDR"
+    category: EDR
+    origin: INTL
+    privacy_impact: high
+    confidence: high
+    verified: false
+    platforms: [macOS, Windows, Linux]
+    capabilities:
+      - 进程 / 文件 / 网络行为采集与威胁检测
+      - 可远程隔离主机、终止进程
+    can_disable: "企业强制；卸载需密钥。"
+    match:
+      process: [falcond, falcon-sensor, falcon]
+      extension: [com.crowdstrike]
+      kext: [com.crowdstrike]
+      launchd: [com.crowdstrike]
+      path: [crowdstrike, falcon]
+    notes: "面向安全团队的 EDR；以行为检测为主。"
+
+  - id: sentinelone
+    vendor: "SentinelOne"
+    product: "Singularity / SentinelAgent"
+    category: EDR
+    origin: INTL
+    privacy_impact: high
+    confidence: high
+    verified: false
+    platforms: [macOS, Windows, Linux]
+    capabilities:
+      - 端点行为检测与自动响应
+      - 进程 / 文件 / 网络遥测
+    can_disable: "企业强制；卸载需密钥。"
+    match:
+      process: [sentineld, sentinelagent, sentinel-helper]
+      extension: [com.sentinelone]
+      launchd: [com.sentinelone]
+      path: [sentinelone, sentinel]
+    notes: ""
+
+  - id: sophos-endpoint
+    vendor: "Sophos"
+    product: "Sophos Endpoint / Intercept X"
+    category: EDR
+    origin: INTL
+    privacy_impact: medium
+    confidence: high
+    verified: false
+    platforms: [macOS, Windows, Linux]
+    capabilities:
+      - 反病毒 + 端点检测响应
+      - 设备与 web 管控
+    can_disable: "企业部署，通常禁止卸载。"
+    match:
+      process: [sophosscand, sophos, savscand]
+      extension: [com.sophos]
+      launchd: [com.sophos]
+      path: [sophos]
+    notes: ""
+
+  - id: vmware-carbonblack
+    vendor: "VMware / Broadcom"
+    product: "Carbon Black (Cb Defense / EDR)"
+    category: EDR
+    origin: INTL
+    privacy_impact: high
+    confidence: medium
+    verified: false
+    platforms: [macOS, Windows]
+    capabilities:
+      - 端点行为记录与检测
+      - 进程 / 文件 / 网络遥测
+    can_disable: "企业部署。"
+    match:
+      process: [cbdefense, cb-osquery, cbagentd]
+      extension: [com.carbonblack, com.vmware.carbonblack]
+      launchd: [com.carbonblack]
+      path: [carbonblack]
+    notes: ""
+
+  - id: microsoft-defender-atp
+    vendor: "Microsoft"
+    product: "Defender for Endpoint (MDATP)"
+    category: EDR
+    origin: INTL
+    privacy_impact: medium
+    confidence: high
+    verified: false
+    platforms: [macOS, Windows, Linux]
+    capabilities:
+      - 反病毒 + 端点检测响应
+      - 上报到企业 Microsoft 365 Defender 控制台
+    can_disable: "企业部署，受 Intune 管理。"
+    match:
+      process: [wdavdaemon, mdatp, wdav]
+      extension: [com.microsoft.wdav]
+      launchd: [com.microsoft.wdav, com.microsoft.dlp]
+      path: [microsoft defender, wdav, mdatp]
+    notes: ""
+
+  # ---------------------------------------------------------------- INTL: MDM
+  - id: jamf-mdm
+    vendor: "Jamf"
+    product: "Jamf Pro (MDM)"
+    category: MDM
+    origin: INTL
+    privacy_impact: medium
+    confidence: high
+    verified: false
+    platforms: [macOS]
+    capabilities:
+      - 配置下发、应用安装、远程命令
+      - 可下发其它监控类应用（MDM 本身不读你的文件内容）
+    can_disable: "MDM 由组织控制，无法自行移除（除非解除纳管）。"
+    match:
+      process: [jamf, jamfdaemon, jamfagent, jamfaad]
+      launchd: [com.jamf, com.jamfsoftware]
+      path: [jamf]
+    notes: "Apple MDM 协议本身较克制；风险在于它能静默下发其它软件。"
+
+  - id: kandji-mdm
+    vendor: "Kandji"
+    product: "Kandji (MDM)"
+    category: MDM
+    origin: INTL
+    privacy_impact: medium
+    confidence: high
+    verified: false
+    platforms: [macOS]
+    capabilities:
+      - 配置 / 应用下发、合规策略
+    can_disable: "由组织控制。"
+    match:
+      process: [kandji]
+      launchd: [io.kandji, com.kandji]
+      path: [kandji]
+    notes: ""
+
+  - id: mosyle-mdm
+    vendor: "Mosyle"
+    product: "Mosyle (MDM)"
+    category: MDM
+    origin: INTL
+    privacy_impact: medium
+    confidence: medium
+    verified: false
+    platforms: [macOS]
+    capabilities:
+      - 配置 / 应用下发、合规策略
+    can_disable: "由组织控制。"
+    match:
+      process: [mosyle]
+      launchd: [com.mosyle]
+      path: [mosyle]
+    notes: ""
+
+  - id: microsoft-intune-mdm
+    vendor: "Microsoft"
+    product: "Intune (Company Portal MDM)"
+    category: MDM
+    origin: INTL
+    privacy_impact: medium
+    confidence: high
+    verified: false
+    platforms: [macOS, Windows]
+    capabilities:
+      - 设备合规、配置与应用下发
+    can_disable: "由组织控制。"
+    match:
+      process: [intunemdmagent, companyportal, intune]
+      launchd: [com.microsoft.intune]
+      path: [intune, companyportal]
+    notes: ""
